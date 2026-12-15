@@ -9521,3 +9521,87 @@
    这里只做“收敛”，不改任何交互与 DOM，也不改顶栏（#topbar 上一版已统一）
    与登录门户（#gate 用深色底，另有自己的配色）。
    =========================================================================== */
+
+
+/* 平板打开单元列表时，侧栏与正文沿用桌面双栏位置，避免正文落到侧栏下面。 */
+@media (min-width: 761px) {
+  .layout:has(> .main > #partView:not([style*="none"])) {
+    grid-template-areas: "sidebar main";
+  }
+  #partView {
+    height: 100%;
+  }
+}
+
+/* 单元工程列表：宽屏最多五列，单元名称和照片记录按实际内容增高。 */
+#partView .unit-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(244px, (100% - 32px) / 5)), 1fr)) !important;
+  grid-auto-rows: max-content;
+}
+#partView .unit-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: 4px 8px;
+  height: auto;
+  min-width: 0;
+  min-height: 80px;
+  padding: 7px 9px;
+}
+#partView .unit-card-main {
+  display: contents;
+}
+#partView .unit-card .code,
+#partView .unit-card-main > strong,
+#partView .unit-card-parent {
+  flex: 0 0 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+#partView .unit-card .code {
+  font-size: 11px;
+}
+#partView .unit-card-main > strong {
+  font-size: 13px;
+  text-wrap: balance;
+}
+#partView .unit-card-photo-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 5px;
+}
+#partView .unit-card-photo-counts > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 6px;
+}
+#partView .unit-card-photo-counts small {
+  font-size: 11px;
+  line-height: 1.4;
+}
+#partView .unit-card-photo-counts b {
+  font-size: 15px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+#partView .unit-card-meta {
+  margin-inline-start: auto;
+  align-self: center;
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+#partView .unit-card-meta > span:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
