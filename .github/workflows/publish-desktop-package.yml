@@ -12,7 +12,51 @@ concurrency:
   group: desktop-package-publish
   cancel-in-progress: false
 jobs:
+  validate:
+    name: 发布前完整回归
+    if: github.ref == 'refs/heads/release/desktop-unit-list-20261215' && inputs.source_sha == '48ba1f9167c48460846ca37a70dc6bc14c410a69'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      # GitHub 托管 Windows 的默认控制台可能是 cp1252；测试中的中文日志
+      # 必须固定为 UTF-8，否则仅打印重试提示就会触发 UnicodeEncodeError。
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_sha }}
+
+      - name: 安装 Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            server/requirements.txt
+
+      - name: 安装依赖
+        shell: powershell
+        run: python -m pip install -r requirements.txt -r server/requirements.txt
+
+      - name: 运行完整 Python 回归
+        shell: powershell
+        run: |
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { throw "unit tests failed: exit code $LASTEXITCODE" }
+
+      - name: 编译检查
+        shell: powershell
+        run: |
+          python -m compileall -q app.py cloud_client.py mobile_sync.py mobile_sync_reconcile.py validate_mobile_migration.py tests/run_mobile_staging_e2e.py server
+          if ($LASTEXITCODE -ne 0) { throw "compile check failed: exit code $LASTEXITCODE" }
+          git diff --check HEAD
+          if ($LASTEXITCODE -ne 0) { throw "git diff check failed: exit code $LASTEXITCODE" }
+
   publish:
+    needs: validate
     runs-on: [self-hosted, windows, x64]
     timeout-minutes: 30
     env:
@@ -20,7 +64,7 @@ jobs:
       HTTP_PROXY: http://127.0.0.1:7897
       ALL_PROXY: http://127.0.0.1:7897
       NO_PROXY: 127.0.0.1,localhost
-      UPDATE_NOTE: 修复历史照片补传、自动归类及待分类影像管理
+      UPDATE_NOTE: 修复单元工程列表中施工、监理照片数量显示不全和上传时间重叠的问题
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,8 +92,10 @@ jobs:
         run: |
           python -c "from pathlib import Path; files=list(Path('assets').glob('app-A*.js'))+list(Path('assets').glob('app-A*.css')); [p.write_bytes(p.read_bytes().replace(b'\r\n', b'\n')) for p in files]"
           if ($LASTEXITCODE -ne 0) { throw 'Asset normalization failed' }
-          python -m unittest discover -s tests
-          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+          python prepare_release_version.py
+          if ($LASTEXITCODE -ne 0) { throw 'Release preparation failed' }
+          python -c "from prepare_release_version import _source_version,_read_remote_version; import re; assert _read_remote_version()=='A20261118-4.6' and re.fullmatch(r'A[0-9]{8}-4\.7',_source_version()), 'Unexpected release version'"
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected release version' }
           python verify_release.py
           if ($LASTEXITCODE -ne 0) { throw 'Release verification failed' }
       - name: Build, sign and publish installer only
