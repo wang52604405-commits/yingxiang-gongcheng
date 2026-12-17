@@ -825,7 +825,12 @@ class DesktopSecurityContractTest(unittest.TestCase):
         self.assertIn('id="uploadFileQueue"', html)
         self.assertIn('class="upload-workspace"', html)
         self.assertIn('class="upload-target-column"', html)
-        self.assertEqual(html.count('class="print-style-schematic"'), 5)
+        styles = ("album4", "sidelabel", "one", "two", "four", "custom")
+        self.assertEqual(html.count('class="print-style-schematic"'), len(styles))
+        self.assertEqual(html.count('data-print-style="'), len(styles))
+        for style in styles:
+            pressed = "true" if style == "album4" else "false"
+            self.assertIn(f'data-print-style="{style}" aria-pressed="{pressed}"', html)
         self.assertIn('data-print-layout="landscape"', html)
         self.assertIn('data-print-layout="portrait"', html)
         self.assertIn('data-print-caption-mode="separate"', html)
