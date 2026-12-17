@@ -14,7 +14,7 @@ concurrency:
 jobs:
   validate:
     name: 发布前完整回归
-    if: github.ref == 'refs/heads/release/desktop-print-20261217' && inputs.source_sha == 'ee490a21a3990141ac023f1a167b1aa536accc63'
+    if: github.ref == 'refs/heads/release/desktop-print-20261217' && inputs.source_sha == '4cf587cde54c7f9e626bf25a2726588850dae12e'
     runs-on: windows-latest
     timeout-minutes: 25
     env:
