@@ -13,6 +13,7 @@
 {% if print_style == "sidelabel" %}{% set page_size = 2 %}{% endif %}
 {% if page_size < 1 or page_size > 12 %}{% set page_size = 4 %}{% endif %}
 {% set print_settings = print_settings or {} %}
+{% if print_style == "album4" %}{% set layout = "landscape" %}{% set page_size = 4 %}{% endif %}
 {% set photo_preset = print_settings.get("print_photo_preset", "5inch") %}
 {% set photo_width_cm = print_settings.get("print_photo_width_cm", 12.7) %}
 {% set photo_height_cm = print_settings.get("print_photo_height_cm", 8.9) %}
@@ -35,7 +36,10 @@
 {% set side_slip_w = side_metrics.get("slip_w", 40) %}
 {% set side_row_h = side_metrics.get("row_h", 89) %}
 {% set side_page_h = side_metrics.get("page_h", 281) %}
-{% if print_style == "sidelabel" %}
+{% if print_style == "album4" %}
+  {% set margin_top, margin_right, margin_bottom, margin_left = 0, 0, 0, 0 %}
+  {% set caption_mode = "inline" %}
+{% elif print_style == "sidelabel" %}
   {% set margin_top = side_margin %}
   {% set margin_right = side_margin %}
   {% set margin_bottom = side_margin %}
@@ -384,6 +388,51 @@
       word-break: break-all;
       overflow-wrap: anywhere;
     }
+    {% if print_style == "album4" %}
+    /* A4 横向，信息表与相框分别描边。预览与打印使用相同的物理尺寸。 */
+    .page.album-page {
+      width: 297mm; height: 209.6mm; color: #000; background: #fff;
+      font: 7.5pt/1.2267 "Times New Roman", "SimSun", "Songti SC", serif;
+    }
+    .album-head, .album-grid, .album-foot { position: absolute; left: 8mm; right: 8mm; }
+    .album-head {
+      top: 13.3mm; height: 8.4mm; padding: .5mm .5mm 0; border-bottom: 1px solid #000;
+      display: flex; align-items: center; gap: 3mm; justify-content: space-between;
+    }
+    .album-heading { font-size: 10.5pt; font-family: "Times New Roman", "STZhongsong", "SimHei", "SimSun", serif; font-weight: bold; line-height: 1.06; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .album-count { flex: none; white-space: nowrap; font-size: 9pt; }
+    .album-grid {
+      top: 23mm; height: 167.2mm; display: grid; gap: 2.6mm 4mm;
+      grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+    .album-entry { display: grid; grid-template-columns: 36mm minmax(0, 1fr); gap: 1.5mm; min-height: 0; }
+    .album-fields, .album-frame { border: 1px solid #000; min-height: 0; }
+    .album-fields { display: grid; grid-template-rows: 110.4fr 35.6fr 61.8fr 36fr 35.5fr 49fr; }
+    .album-row {
+      min-height: 0; display: grid; grid-template-columns: 12.8mm minmax(0, 1fr);
+      border-bottom: 1px solid #000;
+    }
+    .album-row:last-child { border-bottom: 0; }
+    .album-key, .album-value { display: flex; align-items: center; min-height: 0; }
+    .album-key { justify-content: center; text-align: center; white-space: pre-line; font-family: "STZhongsong", "SimHei", "SimSun", serif; font-weight: 500; border-right: 1px solid #000; }
+    .album-value { padding: 0 .45mm 0 .6mm; overflow: hidden; }
+    .album-value span { width: 100%; min-width: 0; word-break: break-all; overflow-wrap: anywhere; }
+    .album-frame { display: grid; place-items: center; overflow: hidden; }
+    .album-frame .photo-frame {
+      --photo-w: 100mm; --photo-h: 78.3mm; position: relative; top: -.2mm; border: 0;
+    }
+    .album-image { position: relative; width: 100%; height: 100%; }
+    .album-foot { top: 198.4mm; text-align: center; font-size: 9pt; }
+    .album-problem { outline: 2px solid #bc301b; outline-offset: -2px; }
+    .album-problem .photo-frame::after {
+      content: "照片未加载"; display: grid; place-items: center; position: absolute; inset: 0; background: #fff;
+    }
+    .toolbar .album-status { color: #344c58; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+    .toolbar .album-status[role=alert] { color: #ab260f; font-weight: bold; }
+    .toolbar button { flex: none; }
+    .toolbar button:disabled { opacity: .55; cursor: default; }
+    @media print { .album-problem { outline: none; } }
+    {% endif %}
     @media print {
       body { background: #fff; }
       .toolbar { display: none; }
@@ -422,8 +471,13 @@
     <strong>{{ label }}：{{ code }} - {{ name }}</strong>
     {% endif %}
     <div class="toolbar-actions">
+      {% if print_style == "album4" %}
+      <span class="album-status" id="albumStatus" aria-live="polite">正在检查照片和文字排版…</span>
+      <button type="button" id="albumPrint" disabled>打印</button>
+      {% else %}
       <span class="print-tip">{% if print_style == "sidelabel" %}版式：侧签两行 · 竖版 · 每页 2 张 · 照片按 5 寸横版裁满，侧签在照片{{ "左边" if slip_side == "left" else "右边" }}（题名、照片号、工程部位名称、拍摄时间、摄影者、地点）。两张之间留 2 毫米，没有整页横线。侧签按表格分格，长文字换行，不省略。{% else %}{% if style_labels.get(print_style) %}版式：{{ style_labels[print_style] }} · {% endif %}{{ "横版" if layout == "landscape" else "竖版" }} · 每页最多 {{ page_size }} 张{% if page_size == 1 %} · {{ "页面居中" if print_settings.get("print_single_alignment", "center") == "center" else "靠上排列" }}{% endif %} · {{ photo_width_cm }}×{{ photo_height_cm }}cm · 装订边25mm（{{ "上侧" if layout == "landscape" else "左侧" }}） · {% if caption_mode == "separate" %}标签另页{% else %}标签{{ {"bottom":"下方", "top":"上方", "left":"左侧", "right":"右侧", "hidden":"隐藏"}.get(caption_position, "下方") }}{% endif %}。{% endif %}系统打印中请取消页眉页脚并使用100%缩放。</span>
       <button onclick="window.print()">打印</button>
+      {% endif %}
     </div>
   </div>
 
@@ -435,8 +489,35 @@
         {% for page in g_pages %}
         {% set page_items = page.get("items") if page is mapping and page.get("items") else page %}
         {% set page_unit = page.unit_name or group.project_name or group.name or "" %}
-        <section class="page{% if print_style == 'sidelabel' %} side-label-page{% endif %}{% if loop.first and not g_first %} group-start{% endif %}">
-          {% if print_style == "sidelabel" %}
+        <section class="page{% if print_style == 'album4' %} album-page{% elif print_style == 'sidelabel' %} side-label-page{% endif %}{% if loop.first and not g_first %} group-start{% endif %}">
+          {% if print_style == "album4" %}
+          {% set number = page.print_page_number or loop.index %}
+          <header class="album-head">
+            <div class="album-heading">{{ page_items[0]._album_heading or page_unit }}</div>
+            <div class="album-count">工程页 {{ "%03d"|format(number) }} / 共 {{ "%02d"|format(page.print_page_total or loop.length) }} 页</div>
+          </header>
+          <div class="album-grid">
+            {% for item in page_items %}
+            <article class="album-entry">
+              <div class="album-fields">
+                {% for field in item._album_fields %}
+                <div class="album-row">
+                  <div class="album-key"><span>{{ ("题　名：", "照片号：", "工程\n部位：", "拍摄\n时间：", "摄影者：", "地　点：")[loop.index0] }}</span></div>
+                  <div class="album-value"><span>{{ field }}</span></div>
+                </div>
+                {% endfor %}
+              </div>
+              <div class="album-frame">
+                <div class="photo-frame">
+                  <div class="album-image"><img class="pr-{{ item._rotate }}" {% if item._auto_rotate %}data-auto-rotate{% endif %} src="{{ item.url }}" alt=""></div>
+                  {% if watermark_text %}<div class="watermark"><span>{{ watermark_text }}</span></div>{% endif %}
+                </div>
+              </div>
+            </article>
+            {% endfor %}
+          </div>
+          <footer class="album-foot">{{ number }}</footer>
+          {% elif print_style == "sidelabel" %}
           {% set band_items = page_items|list %}
           <div class="side-sheet">
             {% for band in (0, 1) %}
@@ -522,7 +603,90 @@
 
   <script>
     document.title = "";
+    {% if print_style == "album4" %}
+    window.addEventListener("load", async () => {
+      const status = document.getElementById("albumStatus");
+      const button = document.getElementById("albumPrint");
+      const pages = Array.from(document.querySelectorAll(".album-page"));
+      if (!pages.length) {
+        status.textContent = "没有可打印的照片。";
+        return;
+      }
+      if (document.fonts) await document.fonts.ready;
+      const errors = [];
+      const fits = node => node.offsetHeight <= node.parentElement.clientHeight &&
+        node.scrollWidth <= node.clientWidth + 1;
+      // 每轮先读再写，避免整册逐字测量。常规内容始终沿用标准行高。
+      function fitText(selector, start, minimum) {
+        let pending = Array.from(document.querySelectorAll(selector));
+        for (let pt = start - .5; pt >= minimum; pt -= .5) {
+          pending = pending.filter(node => !fits(node));
+          if (!pending.length) break;
+          pending.forEach(node => { node.style.fontSize = pt + "pt"; });
+        }
+        return pending.filter(node => !fits(node));
+      }
+      fitText(".album-heading", 10.5, 7);
+      const longRows = fitText(".album-value span", 7.5, 6);
+      // 极长编号或部位可借用同一张表的剩余高度，外框与照片保持对齐。
+      for (const table of new Set(longRows.map(node => node.closest(".album-fields")))) {
+        const rows = Array.from(table.children);
+        const sizes = rows.map(row => Math.max(...Array.from(row.querySelectorAll("span"), span => span.offsetHeight)) + 2);
+        if (sizes.reduce((a, b) => a + b, 0) <= table.clientHeight) {
+          table.style.gridTemplateRows = sizes.map((size, i) =>
+            "minmax(" + size + "px, " + [110.4, 35.6, 61.8, 36, 35.5, 49][i] + "fr)").join(" ");
+        }
+      }
+      pages.forEach((page, p) => {
+        const heading = page.querySelector(".album-heading");
+        if (!fits(heading)) {
+          heading.classList.add("album-problem");
+          errors.push("第 " + (p + 1) + " 页的工程名称过长");
+        }
+        page.querySelectorAll(".album-entry").forEach((entry, i) => {
+          const at = "第 " + (p + 1) + " 页第 " + (i + 1) + " 张";
+          const photo = entry.querySelector("img");
+          if (!photo.naturalWidth || !photo.naturalHeight) {
+            entry.querySelector(".album-frame").classList.add("album-problem");
+            errors.push(at + "的照片未加载");
+          } else {
+            if (photo.hasAttribute("data-auto-rotate")) {
+              photo.className = photo.naturalHeight > photo.naturalWidth ? "pr-90" : "pr-0";
+            }
+            {% if print_settings.get("album_crop") %}
+            // 保持原比例。只在打印框中轻裁，宽幅左右各不超过 10%，窄幅上下各不超过 8%。
+            const turned = photo.classList.contains("pr-90") || photo.classList.contains("pr-270");
+            const ratio = turned ? photo.naturalHeight / photo.naturalWidth : photo.naturalWidth / photo.naturalHeight;
+            const frame = photo.parentElement;
+            const bounds = frame.getBoundingClientRect();
+            const scale = ratio * bounds.height / bounds.width;
+            frame.style.transform = "scale(" + (scale > 1 ? Math.min(scale, 1 / .8) : Math.min(1 / scale, 1 / .84)) + ")";
+            {% endif %}
+          }
+          entry.querySelectorAll(".album-value span").forEach(node => {
+            if (fits(node)) return;
+            const row = node.closest(".album-row");
+            row.classList.add("album-problem");
+            errors.push(at + "的" + row.querySelector(".album-key").textContent.replace(/[\s：]/g, "") + "过长");
+          });
+        });
+      });
+      if (errors.length) {
+        status.setAttribute("role", "alert");
+        status.textContent = errors[0] + (errors.length > 1 ? "，共 " + errors.length + " 处" : "") + "。请核对标红位置，修正后重新预览。";
+        return;
+      }
+      status.textContent = "横版四图 · 共 " + pages.length + " 页。请选择 A4 横向、实际大小，关闭浏览器页眉和页脚。";
+      button.disabled = false;
+      const pending = window.setTimeout(() => window.print(), 500);
+      button.addEventListener("click", () => {
+        window.clearTimeout(pending);
+        window.print();
+      });
+    });
+    {% else %}
     window.addEventListener("load", () => setTimeout(() => window.print(), 500));
+    {% endif %}
   </script>
 </body>
 </html>

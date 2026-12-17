@@ -4536,6 +4536,8 @@ def request_print_style():
 
 
 def print_layout_from_request():
+    if request_print_style() == "album4":
+        return "landscape"
     # 侧签是固定竖版：照片在左、侧签在右，上下各一行。
     if request_print_style() == "sidelabel":
         return "portrait"
@@ -4552,6 +4554,8 @@ def print_layout_from_request():
 
 
 def print_page_size_from_request():
+    if request_print_style() == "album4":
+        return 4
     if request_print_style() == "sidelabel":
         return 2
     style = request_print_style()
@@ -4702,6 +4706,16 @@ def print_settings_from_request():
     settings["print_caption_fields"] = [field for field in fields if field in allowed_fields]
     style = request_print_style()
     settings["print_style"] = style
+    if style == "album4":
+        # 整张 A4 由模板按毫米排版，不继承自定义方案的页边距、另页标签或裁切。
+        settings.update(print_layout="landscape", print_page_size=4, print_caption_mode="inline",
+                        print_show_page_title=True, print_image_fit="contain")
+        settings["album_crop"] = request.args.get("image_fit") != "contain"
+        engineering = current_engineering_project() or {}
+        settings["album_project"] = str(engineering.get("project_name") or "").strip()
+        settings["album_place"] = str(engineering.get("location") or "").strip()
+        if not settings["album_place"] and engineering.get("id") == DEFAULT_ENGINEERING_PROJECT_ID:
+            settings["album_place"] = str(read_project_info().get("location") or "").strip()
     if style == "sidelabel":
         # 侧签页边距跟版式走，不用自定义/出厂的 20mm，避免把侧签内容挤变形。
         for side in ("top", "right", "bottom", "left"):
@@ -5001,7 +5015,8 @@ def enrich_print_photos(project, photos, print_settings=None):
     process_order = {name: index for index, name in enumerate(processes)}
     for photo in photos:
         item = dict(photo)
-        item["detail_rows"] = photo_detail_rows(project, item, print_settings)
+        if (print_settings or {}).get("print_style") != "album4":
+            item["detail_rows"] = photo_detail_rows(project, item, print_settings)
         item["_process_order"] = process_order.get(item.get("process_name"), 9999)
         result.append(item)
     if is_pile_unit(project):
@@ -5185,7 +5200,44 @@ def layout_side_label_pages(photos, unit_project=None, print_settings=None):
     return pages
 
 
+def layout_album_four_pages(photos, unit_project, settings):
+    """保持已选顺序，每个工程节点单独起页。只给打印副本添加排版字段。"""
+    unit_project = unit_project or {}
+    hierarchy = manager.project_hierarchy(unit_project)
+    leaf = side_label_unit_name(unit_project)
+    project_name = settings.get("album_project", "")
+    section = str(hierarchy.get("unit_project_name") or leaf or unit_project.get("name") or "").strip()
+    heading = "  ｜  ".join(filter(None, [project_name, section if section != project_name else ""]))
+    items = []
+    for photo in photos or []:
+        archive = photo.get("archive")
+        archive = archive if isinstance(archive, dict) else {}
+        gps = archive.get("gps")
+        gps = gps if isinstance(gps, dict) else {}
+        place = (str(archive.get("location_text") or "").strip()
+                 or str(gps.get("manual_place") or "").strip() or settings.get("album_place", ""))
+        part = str(photo.get("site_part") or "").strip()
+        if not part:
+            process = str(photo.get("process_name") or "").strip()
+            part = " ".join(filter(None, [leaf, process if process not in leaf else ""]))
+        shot = str(photo.get("photo_date") or "").strip()
+        match = re.match(r"^(\d{4})\s*[-./年]\s*(\d{1,2})\s*[-./月]\s*(\d{1,2})(?!\d)", shot)
+        if match:
+            year, month, day = match.groups()
+            shot = f"{year}-{month.zfill(2)}-{day.zfill(2)}"
+        fields = (side_label_photo_title(photo), side_label_photo_no(photo), part, shot,
+                  str(photo.get("photographer") or "").strip(), place)
+        # 编辑框中的 90° 表示左转。未手调时，竖片按顺时针横放，原片不变。
+        manual = normalize_photo_rotation(photo.get("rotation"))
+        angle = (-manual) % 360 if manual else (90 if photo.get("orientation") == "portrait" else 0)
+        items.append(dict(photo, _album_heading=heading, _album_fields=fields,
+                          _rotate=angle, _auto_rotate=not manual))
+    return [items[i:i + 4] for i in range(0, len(items), 4)]
+
+
 def layout_print_pages(photos, layout="landscape", page_size=4, photo_width_mm=None, photo_height_mm=None, print_settings=None, unit_project=None):
+    if (print_settings or {}).get("print_style") == "album4":
+        return layout_album_four_pages(photos, unit_project, print_settings)
     if str((print_settings or {}).get("print_style") or "") == "sidelabel":
         return layout_side_label_pages(photos, unit_project, print_settings)
     return layout_fixed_photo_pages(photos, layout, page_size, photo_width_mm, photo_height_mm, print_settings)
@@ -5378,6 +5430,7 @@ def assign_unique_print_page_numbers(project_groups):
     for page_number, (page, unit_key) in enumerate(records, start=1):
         unit_seen[unit_key] = unit_seen.get(unit_key, 0) + 1
         page["print_page_number"] = page_number
+        page["print_page_total"] = len(records)
         page["unit_page_number"] = unit_seen[unit_key]
         page["unit_page_total"] = unit_totals[unit_key]
     return project_groups

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>工程影像管理平台</title>
-  <link rel="stylesheet" href="/assets/app-A20260910-2.92.css?v=unit-cards-20261215-421e14d5">
+  <link rel="stylesheet" href="/assets/app-A20260910-2.92.css?v=album4-9fb122a64f">
   <style id="desktopPortalStyles">
     .top-actions { position: relative; }
     .top-actions .desktop-portal-action {
@@ -730,20 +730,24 @@
             <div class="upload-choice-head">
               <div>
                 <h3 id="printSetupTitle">打印设置</h3>
-                <p>已带入本工程的打印设置；也可切换常用方案后再进入预览。</p>
+                <p>选择版式后可预览整册，打印设置不会修改原片。</p>
               </div>
               <button class="ghost" type="button" id="closePrintSetupBtn">关闭</button>
             </div>
             <div class="print-setup-body">
-              <div class="print-choice-stack">
+              <div id="albumFitRow">
+                <label><input type="checkbox" id="albumFullImage">保留全图</label>
+                <small>默认居中放大，左右最多各裁 10%，上下最多各裁 8%。边缘有标尺或水印时建议勾选。</small>
+              </div>
+              <div class="print-choice-stack" id="printChoiceStack" hidden>
                 <div class="print-segment-row">
                   <span class="print-choice-label">纸张方向</span>
                   <div class="top-filter-group print-segment-group" id="printLayoutToggle" role="group" aria-label="纸张方向">
-                    <button type="button" data-print-layout="landscape" aria-pressed="false">横版</button>
-                    <button type="button" class="active" data-print-layout="portrait" aria-pressed="true">竖版</button>
+                    <button type="button" class="active" data-print-layout="landscape" aria-pressed="true">横版</button>
+                    <button type="button" data-print-layout="portrait" aria-pressed="false">竖版</button>
                   </div>
                 </div>
-                <small id="printSideLabelHint">默认是侧签：竖版纸，一页上下两张。照片按 5 寸横版裁满，两张之间留 2 毫米。侧签可以放在照片左边或右边。</small>
+                <small id="printSideLabelHint">两张照片上下排布，间隔 2 毫米。</small>
                 <div class="print-segment-row" id="printSlipSideRow">
                   <span class="print-choice-label">侧签位置</span>
                   <div class="top-filter-group print-segment-group" id="printSlipSideToggle" role="group" aria-label="侧签位置">
@@ -752,7 +756,7 @@
                   </div>
                 </div>
                 <input id="printSetupSlipSide" type="hidden" value="right">
-                <div class="print-segment-row">
+                <div class="print-segment-row" id="printCaptionOptions">
                   <span class="print-choice-label">标签输出</span>
                   <div class="top-filter-group print-segment-group" id="printCaptionModeToggle" role="group" aria-label="标签输出方式">
                     <button type="button" class="active" data-print-caption-mode="inline" aria-pressed="true">照片下方</button>
@@ -761,10 +765,17 @@
                   <small>标签另页时，照片页只放照片；对应标签单独输出一张说明页。</small>
                 </div>
               </div>
-              <input id="printSetupLayout" type="hidden" value="portrait">
+              <input id="printSetupLayout" type="hidden" value="landscape">
               <input id="printSetupCaptionMode" type="hidden" value="inline">
               <div class="print-mode-grid print-style-grid">
-                <button class="print-mode-card print-style-card active" type="button" data-print-style="sidelabel" aria-pressed="true">
+                <button class="print-mode-card print-style-card active" type="button" data-print-style="album4" aria-pressed="true">
+                  <span class="print-style-schematic" aria-hidden="true"><span class="ps-paper ps-landscape ps-grid4 ps-album4">
+                    {% for _ in range(4) %}<span class="ps-row"><span class="ps-slip"></span><span class="ps-slot"></span></span>{% endfor %}
+                  </span></span>
+                  <strong>横版四图 · 左侧信息表</strong>
+                  <span class="print-style-desc">A4 横向，每页 4 张。左侧列题名、照片号、工程部位、拍摄时间、摄影者和地点，右侧放照片。</span>
+                </button>
+                <button class="print-mode-card print-style-card" type="button" data-print-style="sidelabel" aria-pressed="false">
                   <span class="print-style-schematic" aria-hidden="true"><span class="ps-paper ps-portrait ps-sidelabel"><span class="ps-row"><span class="ps-slot"></span><span class="ps-slip"></span></span><span class="ps-row"><span class="ps-slot"></span><span class="ps-slip"></span></span></span></span>
                   <strong>侧签 · 两行</strong>
                   <span class="print-style-desc" data-leaf-label="竖版一页两张：照片按 5 寸横版裁满，侧签可在左边或右边，填写题名、照片号、单元工程名称、拍摄时间、摄影者、地点">竖版一页两张：照片按 5 寸横版裁满，侧签可在左边或右边，填写题名、照片号、单元工程名称、拍摄时间、摄影者、地点</span>
@@ -781,8 +792,8 @@
                 </button>
                 <button class="print-mode-card print-style-card" type="button" data-print-style="four" aria-pressed="false">
                   <span class="print-style-schematic" aria-hidden="true"><span class="ps-paper ps-landscape ps-grid4"><span class="ps-slot"></span><span class="ps-slot"></span><span class="ps-slot"></span><span class="ps-slot"></span></span></span>
-                  <strong>四宫格 · 4 张图</strong>
-                  <span class="print-style-desc">2×2 自动铺满 A4 可用区域，横版竖版均自适应</span>
+                  <strong>四宫格 · 普通标签</strong>
+                  <span class="print-style-desc">每页 4 张，横竖版均可，标签可放照片下方或另页打印。</span>
                 </button>
                 <button class="print-mode-card print-style-card" type="button" data-print-style="custom" aria-pressed="false">
                   <span class="print-style-schematic" aria-hidden="true"><span class="ps-paper ps-landscape ps-custom"><span class="ps-slot"></span><span class="ps-slot"></span><span class="ps-slot"></span></span></span>
@@ -1317,6 +1328,6 @@
       }
     })();
   </script>
-  <script defer src="/assets/app-A20260910-2.92.js?v=highway-20261118-2"></script>
+  <script defer src="/assets/app-A20260910-2.92.js?v=album4-c8f3699f52"></script>
 </body>
 </html>

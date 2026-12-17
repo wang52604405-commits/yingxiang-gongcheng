@@ -9018,7 +9018,8 @@
     }
 
     /* 打印方案直接展示纸张方向和照片排布；悬停始终保持浅色反馈。 */
-    .print-setup-modal { width: min(96vw, 980px); }
+    .print-setup-modal { width: min(96vw, 980px); height: auto; max-height: min(92vh, 780px); }
+    .print-setup-modal > .upload-choice-head, .print-setup-actions { flex-shrink: 0; }
     .print-style-grid { gap: 12px; }
     .print-mode-card.print-style-card {
       min-height: 138px;
@@ -9098,7 +9099,16 @@
       border-radius: 1px;
       background: repeating-linear-gradient(to bottom, #fff 0 3px, #8eaea4 3px 4px);
     }
-    .print-mode-card.print-style-card[data-print-style="sidelabel"] { grid-column: 1 / -1; }
+    #albumFitRow[hidden], #printChoiceStack[hidden], #printChoiceStack [hidden] { display: none !important; }
+    #albumFitRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 12px; }
+    #albumFitRow label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ux-ink); }
+    #albumFitRow input { margin: 0; width: 16px; height: 16px; accent-color: var(--primary); }
+    #albumFitRow small { line-height: 1.45; color: var(--ux-muted); }
+    .print-mode-card span.ps-album4 { padding: 8px 3px 5px; gap: 2px; }
+    .print-mode-card span.ps-album4::before {
+      content: ""; position: absolute; top: 5px; left: 3px; right: 3px; border-top: 1px solid #6d8f86;
+    }
+    .print-mode-card span.ps-album4 .ps-row { grid-template-columns: 1fr 3fr; gap: 1px; }
     #printSideLabelHint { color: var(--ux-muted); line-height: 1.5; }
     #printLayoutToggle.is-locked button { opacity: .72; cursor: default; }
     .print-mode-card span.ps-slot {

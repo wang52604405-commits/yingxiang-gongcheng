@@ -10,7 +10,7 @@ from unittest import mock
 
 
 class PrintLayoutSourceContractTest(unittest.TestCase):
-    def test_visible_print_ui_is_orientation_caption_mode_and_four_layout_choices(self):
+    def test_visible_print_ui_offers_album_four_and_previous_choices(self):
         root = Path(__file__).resolve().parents[1]
         html = (root / "templates" / "index.html").read_text(encoding="utf-8")
         print_html = (root / "templates" / "print.html").read_text(encoding="utf-8")
@@ -35,7 +35,9 @@ class PrintLayoutSourceContractTest(unittest.TestCase):
         ):
             self.assertIn(marker, html)
         self.assertIn('data-print-style="sidelabel"', html)
-        self.assertIn('selectPrintStyle("sidelabel")', js)
+        self.assertIn('data-print-style="album4" aria-pressed="true"', html)
+        self.assertIn('selectPrintStyle("album4")', js)
+        self.assertIn('class="album-fields"', print_html)
         self.assertIn("照片号", print_html)
         self.assertIn("<b>题名</b>", print_html)
         self.assertIn("slip.unit_name_label or print_leaf_name_label(project)", print_html)
@@ -211,6 +213,65 @@ class PrintLayoutGeometryTest(unittest.TestCase):
         # Different slots must occupy different fixed cells rather than piling up at top-left.
         positions = {(item["_left"], item["_top"]) for item in pages[0]}
         self.assertEqual(len(positions), 5)
+
+    def test_album_four_is_fixed_and_reads_only_the_active_project(self):
+        app = self.appmod
+        project = {"id": "selected", "project_name": "当前工程", "location": ""}
+        with app.app.test_request_context("/?style=album4&layout=portrait&page_size=1&caption_mode=separate"), \
+                mock.patch.object(app, "current_engineering_project", return_value=project), \
+                mock.patch.object(app, "read_project_info", return_value={"location": "旧工程地点"}):
+            settings = app.print_settings_from_request()
+            self.assertEqual(app.print_layout_from_request(), "landscape")
+            self.assertEqual(app.print_page_size_from_request(), 4)
+            self.assertEqual(settings["print_caption_mode"], "inline")
+            self.assertTrue(settings["album_crop"])
+            self.assertEqual(settings["album_project"], "当前工程")
+            self.assertEqual(settings["album_place"], "")
+        with app.app.test_request_context("/?style=album4&image_fit=contain"):
+            self.assertFalse(app.print_settings_from_request()["album_crop"])
+
+    def test_album_four_binds_each_photo_and_preserves_source_records(self):
+        app = self.appmod
+        unit = {"project_name": "进口段", "source_fields": {"单位工程名称": "净水站"}}
+        settings = {"print_style": "album4", "album_project": "供水工程", "album_place": "工程地点"}
+        first = {"title": "现场记录", "id": "DEMO-2026-01-SY003", "site_part": "侧墙模板",
+                 "photo_date": "2026年3月6日 12:34", "photographer": "项目部",
+                 "archive": {"location_text": "具体地点"}, "orientation": "portrait"}
+        photos = [first, {"original_name": "原文件.jpg", "process_name": "钢筋", "rotation": 90},
+                  {"rotation": 270}, {}, {"title": "尾页"}]
+        pages = app.layout_print_pages(photos, print_settings=settings, unit_project=unit)
+        self.assertEqual([len(page) for page in pages], [4, 1])
+        self.assertEqual(pages[0][0]["_album_heading"], "供水工程  ｜  净水站")
+        self.assertEqual(pages[0][0]["_album_fields"],
+                         ("现场记录", first["id"], "侧墙模板", "2026-03-06", "项目部", "具体地点"))
+        self.assertEqual(pages[0][1]["_album_fields"], ("原文件.jpg", "", "进口段 钢筋", "", "", "工程地点"))
+        self.assertEqual([p["_rotate"] for p in pages[0]], [90, 270, 90, 0])
+        self.assertEqual(pages[1][0]["_album_fields"][0], "尾页")
+        self.assertTrue(all("_album_fields" not in p and "_rotate" not in p for p in photos))
+        self.assertEqual(app.layout_print_pages([], print_settings=settings, unit_project=unit), [])
+
+    def test_album_four_batch_has_one_continuous_number_and_total_per_page(self):
+        app = self.appmod
+        settings = {"print_style": "album4", "album_project": "示例工程"}
+        groups = []
+        for name, count in [("一号单元", 5), ("二号单元", 2)]:
+            unit = {"project_name": name}
+            photos = [{"id": str(i), "title": "<校核>", "url": "/sample.jpg"} for i in range(count)]
+            groups.append({"project_name": name,
+                           "pages": app.layout_print_pages(photos, print_settings=settings, unit_project=unit)})
+        app.assign_unique_print_page_numbers(groups)
+        with app.app.test_request_context("/?style=album4"):
+            doc = app.render_template("print.html", project={}, project_groups=groups, print_layout="landscape",
+                                      print_page_size=4, print_settings=settings, category_label="施工影像")
+        self.assertEqual(doc.count('class="album-fields"'), 7)
+        self.assertEqual(doc.count('class="album-count"'), 3)
+        for i in range(1, 4):
+            self.assertIn(f"工程页 {i:03d} / 共 03 页", doc)
+            self.assertIn(f'<footer class="album-foot">{i}</footer>', doc)
+        self.assertIn("&lt;校核&gt;", doc)
+        self.assertNotIn("<校核>", doc)
+        self.assertNotIn('class="page caption-sheet"', doc)
+        self.assertIn("@page { size: A4 landscape; margin: 0mm 0mm 0mm 0mm; }", doc)
 
     def test_side_label_photo_no_is_the_full_archive_id(self):
         photo_no = self.appmod.side_label_photo_no

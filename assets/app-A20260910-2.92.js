@@ -41,7 +41,7 @@ const $ = (selector) => document.querySelector(selector);
       batchPrintCategory: "construction",
       batchPrintMode: "print",
       printPageSize: 2,
-      printStyle: "sidelabel",
+      printStyle: "album4",
       pendingPrintUrl: "",
       printSourceUrl: "",
       batchSelectedUnits: new Set(),
@@ -5896,6 +5896,7 @@ const $ = (selector) => document.querySelector(selector);
     }
 
     const PRINT_STYLES = {
+      album4: { style: "album4", layout: "landscape", page_size: "4", caption_mode: "inline" },
       sidelabel: { style: "sidelabel", layout: "portrait", page_size: "2", single_alignment: "center", photo_preset: "custom", photo_width_cm: "1", photo_height_cm: "1", caption_position: "right", caption_size_mm: "7.5", caption_font_size: "10", margin_top_mm: "8", margin_right_mm: "8", margin_bottom_mm: "8", margin_left_mm: "8", horizontal_gap_mm: "1.5", vertical_gap_mm: "6", image_fit: "cover", show_page_title: "0", auto_fill: "1", caption_fields: "title,id,photo_date,photographer" },
       one: { style: "one", page_size: "1", single_alignment: "center", photo_preset: "custom", photo_width_cm: "1", photo_height_cm: "1", caption_position: "bottom", caption_size_mm: "7.5", caption_font_size: "10", margin_top_mm: "20", margin_right_mm: "20", margin_bottom_mm: "20", margin_left_mm: "20", horizontal_gap_mm: "2", vertical_gap_mm: "2", image_fit: "contain", show_page_title: "1", auto_fill: "1", caption_fields: "title,id,part_name,photo_date,photographer" },
       two: { style: "two", page_size: "2", single_alignment: "center", photo_preset: "custom", photo_width_cm: "1", photo_height_cm: "1", caption_position: "bottom", caption_size_mm: "7.5", caption_font_size: "10", margin_top_mm: "20", margin_right_mm: "20", margin_bottom_mm: "20", margin_left_mm: "20", horizontal_gap_mm: "3", vertical_gap_mm: "3", image_fit: "contain", show_page_title: "1", auto_fill: "1", caption_fields: "title,id,part_name,photo_date,photographer" },
@@ -6013,7 +6014,11 @@ const $ = (selector) => document.querySelector(selector);
 
 
     function syncPrintSegmentButtons() {
+      const albumFour = state.printStyle === "album4";
       const sideLabel = state.printStyle === "sidelabel";
+      $("#printChoiceStack").hidden = albumFour;
+      $("#albumFitRow").hidden = !albumFour;
+      $("#printCaptionOptions").hidden = sideLabel || albumFour;
       const layout = sideLabel ? "portrait" : ($("#printSetupLayout")?.value || "landscape");
       if (sideLabel && $("#printSetupLayout")) $("#printSetupLayout").value = "portrait";
       const captionMode = $("#printSetupCaptionMode")?.value || "inline";
@@ -6093,8 +6098,9 @@ const $ = (selector) => document.querySelector(selector);
       state.pendingPrintUrl = url;
       state.printSourceUrl = url;
       loadPrintSetupValues();
-      selectPrintStyle("sidelabel");
+      selectPrintStyle("album4");
       const saved = lastPrintSettings();
+      $("#albumFullImage").checked = saved?.style === "album4" && saved.image_fit === "contain";
       setPrintSlipSide(saved?.slip_side || state.engineeringSettings?.print_slip_side || "right");
       $("#printSetupModal").classList.add("open");
       $("#printSetupModal").setAttribute("aria-hidden", "false");
@@ -6108,6 +6114,11 @@ const $ = (selector) => document.querySelector(selector);
     }
 
     function printSetupParams() {
+      if (state.printStyle === "album4") {
+        const params = new URLSearchParams(PRINT_STYLES.album4);
+        params.set("image_fit", $("#albumFullImage").checked ? "contain" : "cover");
+        return params;
+      }
       if (state.printStyle === "sidelabel") {
         const params = new URLSearchParams(PRINT_STYLES.sidelabel);
         params.set("slip_side", $("#printSetupSlipSide")?.value === "left" ? "left" : "right");
