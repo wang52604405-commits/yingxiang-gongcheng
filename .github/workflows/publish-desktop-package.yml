@@ -14,7 +14,7 @@ concurrency:
 jobs:
   validate:
     name: 发布前完整回归
-    if: github.ref == 'refs/heads/release/desktop-unit-list-20261215' && inputs.source_sha == '48ba1f9167c48460846ca37a70dc6bc14c410a69'
+    if: github.ref == 'refs/heads/release/desktop-print-20261217' && inputs.source_sha == 'ee490a21a3990141ac023f1a167b1aa536accc63'
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -64,7 +64,7 @@ jobs:
       HTTP_PROXY: http://127.0.0.1:7897
       ALL_PROXY: http://127.0.0.1:7897
       NO_PROXY: 127.0.0.1,localhost
-      UPDATE_NOTE: 修复单元工程列表中施工、监理照片数量显示不全和上传时间重叠的问题
+      UPDATE_NOTE: 打印默认改为 A4 横版四图，每张照片左侧列出题名、照片号、工程部位、拍摄时间、摄影者和地点，可勾选保留全图
     steps:
       - uses: actions/checkout@v7
         with:
@@ -94,7 +94,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Asset normalization failed' }
           python prepare_release_version.py
           if ($LASTEXITCODE -ne 0) { throw 'Release preparation failed' }
-          python -c "from prepare_release_version import _source_version,_read_remote_version; import re; assert _read_remote_version()=='A20261118-4.6' and re.fullmatch(r'A[0-9]{8}-4\.7',_source_version()), 'Unexpected release version'"
+          python -c "from prepare_release_version import _source_version,_read_remote_version; import re; assert _read_remote_version()=='A20261215-4.7' and re.fullmatch(r'A[0-9]{8}-4\.8',_source_version()), 'Unexpected release version'"
           if ($LASTEXITCODE -ne 0) { throw 'Unexpected release version' }
           python verify_release.py
           if ($LASTEXITCODE -ne 0) { throw 'Release verification failed' }
